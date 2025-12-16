@@ -1,0 +1,86 @@
+# .gitignore for React TypeScript Vite Application
+
+# Dependencies
+node_modules
+npm-debug.log
+yarn-debug.log
+yarn-error.log
+pnpm-debug.log
+lerna-debug.log
+
+# Build outputs
+dist
+dist-ssr
+*.local
+build
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# IDE specific files
+.vscode
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# IDE - WebStorm
+*.iml
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.pearl
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Testing
+coverage
+.nyc_output
+
+# Temporary files
+tmp
+temp
+*.tmp
+
+# OS specific files
+Thumbs.db
+.AppleDouble
+.LSOverride
+
+# Logs
+logs
+*.log
+
+# Lock files (optional - uncomment to ignore)
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml
+
+# Storybook
+.storybook/main.js
+
+# CI/CD specific
+.github/workflows/*.env
+
+# GCP
+google-cloud-sdk
+.gcloud
+gcp-config.env
+
+# Docker
+docker-compose.override.yml
+
+# Package manager specific
+.pnpm-store
+.yarn/cache
+.yarn/unplugged

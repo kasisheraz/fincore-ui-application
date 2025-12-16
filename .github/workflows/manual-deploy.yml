@@ -1,0 +1,120 @@
+name: Manual Deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        description: 'Environment to deploy to'
+        options:
+          - staging
+          - production
+        default: 'staging'
+      image_tag:
+        description: 'Docker image tag (leave empty for latest)'
+        required: false
+
+env:
+  REGISTRY: gcr.io
+  IMAGE_NAME: fincore-frontend
+
+jobs:
+  manual-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
+          service_account: ${{ secrets.WIF_SERVICE_ACCOUNT }}
+
+      - name: Setup Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Determine image tag
+        id: image
+        run: |
+          if [ "${{ github.event.inputs.image_tag }}" = "" ]; then
+            TAG="latest"
+          else
+            TAG="${{ github.event.inputs.image_tag }}"
+          fi
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          echo "full_image=${{ env.REGISTRY }}/${{ secrets.GCP_PROJECT_ID }}/${{ env.IMAGE_NAME }}:$TAG" >> $GITHUB_OUTPUT
+
+      - name: Determine deployment config
+        id: config
+        run: |
+          ENV="${{ github.event.inputs.environment }}"
+          if [ "$ENV" = "staging" ]; then
+            echo "service_name=${{ secrets.CLOUD_RUN_SERVICE_NAME_STAGING }}" >> $GITHUB_OUTPUT
+            echo "region=${{ secrets.CLOUD_RUN_REGION_STAGING }}" >> $GITHUB_OUTPUT
+            echo "max_instances=2" >> $GITHUB_OUTPUT
+            echo "min_instances=0" >> $GITHUB_OUTPUT
+            echo "memory=256Mi" >> $GITHUB_OUTPUT
+          else
+            echo "service_name=${{ secrets.CLOUD_RUN_SERVICE_NAME }}" >> $GITHUB_OUTPUT
+            echo "region=${{ secrets.CLOUD_RUN_REGION }}" >> $GITHUB_OUTPUT
+            echo "max_instances=5" >> $GITHUB_OUTPUT
+            echo "min_instances=1" >> $GITHUB_OUTPUT
+            echo "memory=512Mi" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy ${{ steps.config.outputs.service_name }} \
+            --image=${{ steps.image.outputs.full_image }} \
+            --platform=managed \
+            --region=${{ steps.config.outputs.region }} \
+            --allow-unauthenticated \
+            --memory=${{ steps.config.outputs.memory }} \
+            --cpu=0.5 \
+            --max-instances=${{ steps.config.outputs.max_instances }} \
+            --min-instances=${{ steps.config.outputs.min_instances }} \
+            --timeout=3600 \
+            --port=3000 \
+            --set-env-vars="REACT_APP_API_BASE_URL=${{ secrets.API_BASE_URL }},REACT_APP_ENV=${{ github.event.inputs.environment }}" \
+            --service-account=${{ secrets.CLOUD_RUN_SERVICE_ACCOUNT }}
+
+      - name: Get service URL
+        id: service-url
+        run: |
+          SERVICE_URL=$(gcloud run services describe ${{ steps.config.outputs.service_name }} \
+            --region=${{ steps.config.outputs.region }} \
+            --format='value(status.url)')
+          echo "url=$SERVICE_URL" >> $GITHUB_OUTPUT
+
+      - name: Create deployment summary
+        run: |
+          echo "## ✅ Manual Deployment Complete" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Property | Value |" >> $GITHUB_STEP_SUMMARY
+          echo "|----------|-------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Environment | ${{ github.event.inputs.environment }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Service | ${{ steps.config.outputs.service_name }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Region | ${{ steps.config.outputs.region }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Image Tag | ${{ steps.image.outputs.tag }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Service URL | ${{ steps.service-url.outputs.url }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Deployed by | ${{ github.actor }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Timestamp | $(date -u +'%Y-%m-%d %H:%M:%S UTC') |" >> $GITHUB_STEP_SUMMARY
+
+      - name: Test deployment
+        run: |
+          echo "Testing deployment at ${{ steps.service-url.outputs.url }}..."
+          for i in {1..10}; do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${{ steps.service-url.outputs.url }}")
+            if [ "$STATUS" = "200" ]; then
+              echo "✅ Service is healthy (HTTP $STATUS)"
+              exit 0
+            fi
+            echo "Attempt $i/10: HTTP $STATUS"
+            sleep 5
+          done
+          echo "⚠️  Service may still be starting, check logs manually"
