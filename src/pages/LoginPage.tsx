@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Navigate } from 'react-router-dom';
 import { useAuthStore } from '@stores/authStore';
 import Button from '@components/Button';
 import Input from '@components/Input';
@@ -7,11 +7,29 @@ import Alert from '@components/Alert';
 
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
-  const { login, isLoading, error, clearError } = useAuthStore();
+  const token = useAuthStore((state) => state.token);
+  const login = useAuthStore((state) => state.login);
+  const isLoading = useAuthStore((state) => state.isLoading);
+  const error = useAuthStore((state) => state.error);
+  const clearError = useAuthStore((state) => state.clearError);
+  
   const [formData, setFormData] = useState({
     username: '',
     password: '',
   });
+
+  console.log('🔍 LoginPage render:', { 
+    hasToken: !!token, 
+    isLoading,
+    hasError: !!error,
+    localStorageToken: localStorage.getItem('authToken') ? 'present' : 'missing'
+  });
+
+  // Redirect if already logged in (after all hooks)
+  if (token) {
+    console.log('🔄 Token found in LoginPage, redirecting to dashboard');
+    return <Navigate to="/dashboard" replace />;
+  }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -23,11 +41,23 @@ const LoginPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    console.log('📝 Form submitted with username:', formData.username);
     try {
       await login(formData);
-      navigate('/dashboard');
+      console.log('✅ Login successful!');
+      
+      // Verify token was set
+      const tokenAfterLogin = localStorage.getItem('authToken');
+      console.log('💾 Token in localStorage:', tokenAfterLogin ? 'YES' : 'NO');
+      
+      // Small delay to ensure state update completes
+      setTimeout(() => {
+        console.log('🚀 Navigating to dashboard');
+        navigate('/dashboard', { replace: true });
+      }, 100);
     } catch (err) {
-      console.error('Login failed:', err);
+      console.error('❌ Login failed in component:', err);
+      // Error is already set in the store by authStore
     }
   };
 
@@ -45,6 +75,12 @@ const LoginPage: React.FC = () => {
           {error && (
             <Alert type="error" message={error} onClose={clearError} />
           )}
+          
+          <div className="bg-blue-50 border-l-4 border-blue-500 p-4 rounded">
+            <p className="text-sm text-blue-700">
+              <strong>Backend Status:</strong> Check console for connection details
+            </p>
+          </div>
 
           <Input
             label="Username"

@@ -1,21 +1,16 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { useAuthStore } from '@stores/authStore';
 import ProtectedRoute from '@utils/ProtectedRoute';
 import LoginPage from '@pages/LoginPage';
 import DashboardPage from '@pages/DashboardPage';
 import UsersPage from '@pages/UsersPage';
+import UserDetailPage from '@pages/UserDetailPage';
 
 function App() {
-  const { token } = useAuthStore();
-
   return (
-    <Router>
+    <Router future={{ v7_startTransition: true }}>
       <Routes>
         {/* Public Routes */}
-        <Route
-          path="/login"
-          element={token ? <Navigate to="/dashboard" replace /> : <LoginPage />}
-        />
+        <Route path="/login" element={<LoginPage />} />
 
         {/* Protected Routes */}
         <Route
@@ -34,12 +29,17 @@ function App() {
             </ProtectedRoute>
           }
         />
-
-        {/* Catch all - redirect to dashboard or login */}
         <Route
-          path="/"
-          element={token ? <Navigate to="/dashboard" replace /> : <Navigate to="/login" replace />}
+          path="/users/:id"
+          element={
+            <ProtectedRoute>
+              <UserDetailPage />
+            </ProtectedRoute>
+          }
         />
+
+        {/* Catch all - redirect to login */}
+        <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </Router>
   );

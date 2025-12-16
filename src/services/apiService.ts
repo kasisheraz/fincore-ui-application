@@ -1,8 +1,16 @@
 import axios, { AxiosInstance, AxiosError } from 'axios';
 import type { LoginRequest, LoginResponse, User, CreateUserRequest, UpdateUserRequest, PaginatedResponse } from '../types/user';
 
+// Use relative path for development to leverage Vite proxy and avoid CORS issues
+// In production, VITE_API_BASE_URL will be set to the actual API URL
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const API_BASE_URL = ((import.meta as any).env.VITE_API_BASE_URL as string) || 'http://localhost:8080';
+const isDev = (import.meta as any).env.DEV as boolean;
+const API_BASE_URL = isDev
+  ? '/api'  // Use Vite proxy in development
+  : ((import.meta as any).env.VITE_API_BASE_URL as string) || 'http://localhost:8080/api';
+
+console.log('🔗 API Base URL:', API_BASE_URL);
+console.log('🔧 Development mode:', isDev);
 
 class ApiService {
   private client: AxiosInstance;
@@ -30,15 +38,53 @@ class ApiService {
 
     // Response interceptor to handle errors
     this.client.interceptors.response.use(
-      (response) => response,
+      (response) => {
+        console.log('✅ API Success:', response.config.method?.toUpperCase(), response.config.url, response.status);
+        return response;
+      },
       (error: AxiosError) => {
-        if (error.response?.status === 401) {
+        // Log detailed error for debugging
+        console.error('❌ API Error Details:', {
+          url: error.config?.url,
+          method: error.config?.method?.toUpperCase(),
+          status: error.response?.status,
+          statusText: error.response?.statusText,
+          data: error.response?.data,
+          message: error.message,
+          fullUrl: (error.config?.baseURL || '') + (error.config?.url || ''),
+        });
+
+        // Don't redirect on login failures
+        const isLoginEndpoint = error.config?.url?.includes('/auth/login');
+        
+        if (error.response?.status === 401 && !isLoginEndpoint) {
           // Token expired, clear localStorage and redirect to login
+          console.warn('🔒 Unauthorized - redirecting to login');
           localStorage.removeItem('authToken');
           localStorage.removeItem('currentUser');
           window.location.href = '/login';
         }
-        return Promise.reject(error);
+
+        // Return a more informative error
+        let errorMessage = 'An error occurred';
+        
+        if (error.response?.data) {
+          const data = error.response.data;
+          if (typeof data === 'object' && 'message' in data) {
+            errorMessage = (data as any).message;
+          } else if (typeof data === 'string') {
+            errorMessage = data;
+          } else {
+            errorMessage = JSON.stringify(data);
+          }
+        } else if (error.message === 'Network Error') {
+          errorMessage = 'Cannot connect to server. Please check if the backend is running.';
+        } else {
+          errorMessage = error.message;
+        }
+
+        console.error('📢 Error Message:', errorMessage);
+        return Promise.reject(new Error(errorMessage));
       }
     );
   }

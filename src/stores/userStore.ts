@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { User } from '../types/user';
+import type { User, CreateUserRequest, UpdateUserRequest } from '../types/user';
 import apiService from '@services/apiService';
 
 interface UserState {
@@ -15,6 +15,8 @@ interface UserState {
   // Actions
   fetchUsers: (page?: number, size?: number) => Promise<void>;
   fetchUserById: (id: string) => Promise<void>;
+  createUser: (userData: CreateUserRequest) => Promise<void>;
+  updateUser: (id: string, userData: UpdateUserRequest) => Promise<void>;
   deleteUser: (id: string) => Promise<void>;
   setSelectedUser: (user: User | null) => void;
   clearError: () => void;
@@ -56,6 +58,38 @@ export const useUserStore = create<UserState>((set) => ({
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to fetch user';
       set({ error: errorMessage, isLoading: false });
+    }
+  },
+
+  createUser: async (userData: CreateUserRequest) => {
+    set({ isLoading: true, error: null });
+    try {
+      const newUser = await apiService.createUser(userData);
+      set((state) => ({
+        users: [newUser, ...state.users],
+        totalElements: state.totalElements + 1,
+        isLoading: false,
+      }));
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Failed to create user';
+      set({ error: errorMessage, isLoading: false });
+      throw error;
+    }
+  },
+
+  updateUser: async (id: string, userData: UpdateUserRequest) => {
+    set({ isLoading: true, error: null });
+    try {
+      const updatedUser = await apiService.updateUser(id, userData);
+      set((state) => ({
+        users: state.users.map((u) => (u.id === id ? updatedUser : u)),
+        selectedUser: updatedUser,
+        isLoading: false,
+      }));
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Failed to update user';
+      set({ error: errorMessage, isLoading: false });
+      throw error;
     }
   },
 

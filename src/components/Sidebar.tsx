@@ -1,41 +1,34 @@
 import React from 'react';
+import { Link, useLocation } from 'react-router-dom';
 
 const Sidebar: React.FC = () => {
+  const location = useLocation();
+
+  const isActive = (path: string) => {
+    return location.pathname === path || location.pathname.startsWith(path + '/');
+  };
+
+  const linkClass = (path: string) => {
+    return `block px-4 py-2 rounded-md transition-colors ${
+      isActive(path)
+        ? 'bg-gray-700 text-white font-medium'
+        : 'text-gray-300 hover:bg-gray-700 hover:text-white'
+    }`;
+  };
+
   return (
     <aside className="w-64 bg-gray-800 text-white">
       <nav className="p-6">
         <ul className="space-y-2">
           <li>
-            <a
-              href="/dashboard"
-              className="block px-4 py-2 rounded-md hover:bg-gray-700 transition-colors"
-            >
+            <Link to="/dashboard" className={linkClass('/dashboard')}>
               Dashboard
-            </a>
+            </Link>
           </li>
           <li>
-            <a
-              href="/users"
-              className="block px-4 py-2 rounded-md hover:bg-gray-700 transition-colors"
-            >
+            <Link to="/users" className={linkClass('/users')}>
               Users
-            </a>
-          </li>
-          <li>
-            <a
-              href="/users/create"
-              className="block px-4 py-2 rounded-md hover:bg-gray-700 transition-colors"
-            >
-              Create User
-            </a>
-          </li>
-          <li>
-            <a
-              href="/profile"
-              className="block px-4 py-2 rounded-md hover:bg-gray-700 transition-colors"
-            >
-              My Profile
-            </a>
+            </Link>
           </li>
         </ul>
       </nav>

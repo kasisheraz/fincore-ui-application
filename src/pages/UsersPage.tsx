@@ -1,24 +1,31 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Header from '@components/Header';
 import Sidebar from '@components/Sidebar';
 import Button from '@components/Button';
 import Alert from '@components/Alert';
+import CreateUserModal from '@components/CreateUserModal';
+import EditUserModal from '@components/EditUserModal';
 import { useUserStore } from '@stores/userStore';
+import type { User } from '../types/user';
 
 const UsersPage: React.FC = () => {
-  const {
-    users,
-    isLoading,
-    error,
-    currentPage,
-    totalPages,
-    pageSize,
-    fetchUsers,
-    deleteUser,
-    clearError,
-  } = useUserStore();
+  const users = useUserStore((state) => state.users);
+  const isLoading = useUserStore((state) => state.isLoading);
+  const error = useUserStore((state) => state.error);
+  const currentPage = useUserStore((state) => state.currentPage);
+  const totalPages = useUserStore((state) => state.totalPages);
+  const pageSize = useUserStore((state) => state.pageSize);
+  const fetchUsers = useUserStore((state) => state.fetchUsers);
+  const createUser = useUserStore((state) => state.createUser);
+  const updateUser = useUserStore((state) => state.updateUser);
+  const deleteUser = useUserStore((state) => state.deleteUser);
+  const clearError = useUserStore((state) => state.clearError);
 
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
 
   useEffect(() => {
     fetchUsers(0, 10);
@@ -40,11 +47,39 @@ const UsersPage: React.FC = () => {
     if (window.confirm('Are you sure you want to delete this user?')) {
       try {
         await deleteUser(userId);
-        setDeleteError(null);
+        setActionError(null);
       } catch (err) {
-        setDeleteError(err instanceof Error ? err.message : 'Failed to delete user');
+        setActionError(err instanceof Error ? err.message : 'Failed to delete user');
       }
     }
+  };
+
+  const handleCreateUser = async (userData: any) => {
+    try {
+      await createUser(userData);
+      await fetchUsers(currentPage, pageSize);
+      setActionError(null);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to create user');
+      throw err;
+    }
+  };
+
+  const handleEditUser = async (userData: any) => {
+    if (!selectedUser) return;
+    try {
+      await updateUser(selectedUser.id, userData);
+      await fetchUsers(currentPage, pageSize);
+      setActionError(null);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to update user');
+      throw err;
+    }
+  };
+
+  const openEditModal = (user: User) => {
+    setSelectedUser(user);
+    setIsEditModalOpen(true);
   };
 
   return (
@@ -56,14 +91,34 @@ const UsersPage: React.FC = () => {
           <div className="max-w-7xl mx-auto">
             <div className="flex justify-between items-center mb-6">
               <h1 className="text-3xl font-bold text-gray-900">Users</h1>
-              <a href="/users/create" className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors">
+              <Button onClick={() => setIsCreateModalOpen(true)}>
                 Create New User
-              </a>
+              </Button>
             </div>
 
+            <CreateUserModal
+              isOpen={isCreateModalOpen}
+              onClose={() => setIsCreateModalOpen(false)}
+              onSubmit={handleCreateUser}
+              isLoading={isLoading}
+            />
+
+            {selectedUser && (
+              <EditUserModal
+                isOpen={isEditModalOpen}
+                onClose={() => {
+                  setIsEditModalOpen(false);
+                  setSelectedUser(null);
+                }}
+                onSubmit={handleEditUser}
+                user={selectedUser}
+                isLoading={isLoading}
+              />
+            )}
+
             {error && <Alert type="error" message={error} onClose={clearError} />}
-            {deleteError && (
-              <Alert type="error" message={deleteError} onClose={() => setDeleteError(null)} />
+            {actionError && (
+              <Alert type="error" message={actionError} onClose={() => setActionError(null)} />
             )}
 
             {isLoading && !users.length ? (
@@ -116,12 +171,18 @@ const UsersPage: React.FC = () => {
                           </span>
                         </td>
                         <td className="px-6 py-4 text-sm space-x-2">
-                          <a
-                            href={`/users/${user.id}`}
+                          <Link
+                            to={`/users/${user.id}`}
                             className="text-blue-600 hover:text-blue-900"
                           >
                             View
-                          </a>
+                          </Link>
+                          <button
+                            onClick={() => openEditModal(user)}
+                            className="text-indigo-600 hover:text-indigo-900"
+                          >
+                            Edit
+                          </button>
                           <button
                             onClick={() => handleDelete(user.id)}
                             className="text-red-600 hover:text-red-900"

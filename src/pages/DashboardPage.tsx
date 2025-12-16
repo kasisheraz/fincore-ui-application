@@ -5,8 +5,9 @@ import Header from '@components/Header';
 import Sidebar from '@components/Sidebar';
 
 const DashboardPage: React.FC = () => {
-  const { user } = useAuthStore();
-  const { totalElements, fetchUsers } = useUserStore();
+  const user = useAuthStore((state) => state.user);
+  const totalElements = useUserStore((state) => state.totalElements);
+  const fetchUsers = useUserStore((state) => state.fetchUsers);
 
   useEffect(() => {
     fetchUsers(0, 10);

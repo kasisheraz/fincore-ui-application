@@ -7,12 +7,22 @@ interface ProtectedRouteProps {
 }
 
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
-  const { user, token } = useAuthStore();
+  const token = useAuthStore((state) => state.token);
+  const user = useAuthStore((state) => state.user);
 
-  if (!token || !user) {
+  console.log('🛡️ ProtectedRoute check:', { 
+    hasToken: !!token, 
+    hasUser: !!user,
+    tokenPreview: token ? token.substring(0, 20) + '...' : 'none',
+    localStorage: localStorage.getItem('authToken') ? 'present' : 'missing'
+  });
+
+  if (!token) {
+    console.warn('🚫 No token found, redirecting to login');
     return <Navigate to="/login" replace />;
   }
 
+  console.log('✅ Token verified, rendering protected content');
   return <>{children}</>;
 };
 
